@@ -7,32 +7,39 @@ const readline = require('readline');
 const CONFIG = {
   userDataDir: path.join(__dirname, '.owa-session'),
   outlookUrl: 'https://outlook.office.com/mail/',
+  // Pessoa que recebe os pedidos de "de acordo" (aparece como destinatária nos e-mails que você
+  // ou sua gerente enviam). A busca usa `participants:` para pegar os dois casos.
   destinatario: 'aprovador@suaempresa.com.br',
-  assuntoBusca: 'de acordo de negocios gmud',
-  assuntoRegex: /de\s*acordo\s*de\s*neg[oó]cios\s*gmud/i,
-  tituloTabelaRegex: /UAT\s*-\s*Implanta[cç][aã]o\s*GMUD/i,
+  // Busca ampla no Outlook (sem o sufixo, pois o assunto varia: "De acordo de negócios GMUD",
+  // "De acordo de negócios - GMUD", "De acordo de negócios Livre"). Quem valida o sufixo é o assuntoRegex.
+  assuntosBusca: ['de acordo de negocios'],
+  assuntoRegex: /de\s*acordo\s*de\s*neg[oó]cios\s*[-–—:]?\s*(gmud|livre)/i,
+  // Título da tabela (primeira linha): serve de âncora quando o rótulo "Registro de origem" não existe.
+  tituloTabelaRegex: /UAT\s*-\s*Implanta[cç][aã]o/i,
   labelRegistroOrigem: /registro\s*de\s*origem/i,
   regexLinhaDemanda: /^(user\s*story\s*)?\d{4,}/i,
   outputDir: path.join(__dirname, 'output'),
-  // TEMPOS DE ESPERA (ms) do fluxo "Encaminhar". Se algum e-mail ainda vier sem as demandas,
-  // aumente estes valores (principalmente registroOrigem e corpoEstabilizar).
-  remetenteAprovador: /nome\s*sobrenome|aprovador@suaempresa\.com\.br/i,
+  // A conversa só entra no PPTX se o aprovador aparecer como remetente ("De:") em alguma mensagem
+  // do histórico. Isso descarta os "de acordo" de outras BOs em que você só está em cópia.
+  // Aceita "Nome Sobrenome" e também com nome do meio, como "Nome Do Meio Sobrenome".
+  remetenteAprovador: /nome\s+(?:\S+\s+)*?sobrenome|aprovador@suaempresa\.com\.br/i,
 
+  // TEMPOS DE ESPERA (ms) do fluxo "Encaminhar". Se algum e-mail ainda vier sem as demandas,
+  // aumente estes valores (principalmente registroOrigem, corpoEstabilizar e aposRascunhoAbrir).
   tempos: {
-    botaoEncaminhar: 10000,
-    rascunhoAbrir: 8000,
-    tabelaAparecer: 10000,
-    corpoEstavelPor: 1500,
-    corpoEstabilizar: 15000,
-    registroOrigem: 15000,
-    rodadasExpansao: 3,
+    botaoEncaminhar: 15000,
+    rascunhoAbrir: 12000,
+    aposRascunhoAbrir: 3000, // pausa fixa logo depois que o rascunho de encaminhamento abre
+    tabelaAparecer: 20000,
+    corpoEstavelPor: 2500,
+    corpoEstabilizar: 30000,
+    registroOrigem: 30000,
+    rodadasExpansao: 4,
   },
   templatePptx: path.join(__dirname, 'templates', 'release_para_dev.pptx'),
   gerarPptxScript: path.join(__dirname, 'gerar_pptx.py'),
-  pythonBin:
-    process.platform === 'win32'
-      ? 'C:\\caminho\\para\\python.exe'
-      : 'python3',
+  // Defina GMUD_PYTHON com o caminho do seu python.exe se "python" não estiver no PATH.
+  pythonBin: process.env.GMUD_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
 };
 
 const MESES_PT = [
@@ -82,14 +89,28 @@ function extrairLinhasDeHtml(html) {
   const texto = html
     .replace(/<li[^>]*>/gi, '\n• ')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
 
+  // Algumas tabelas trazem todas as demandas na mesma linha (sem <br>/<p>): quebra antes de
+  // cada "123456 - " ou "User Story 123456: ", sem separar "User Story" do número.
+  const iniciaDemanda = /(?<!story)\s+(?=(?:user\s*story\s*)?\d{5,}\s*[:\-–]\s)/i;
+
   return texto
     .split('\n')
     .map((l) => l.replace(/^•\s*/, '').trim())
+    .filter(Boolean)
+    .flatMap((l) => {
+      const partes = l.split(iniciaDemanda);
+      // Palavra solta antes do 1º número ("LIVRE 728548 - ...", "Sustentação 751257: ...") fica junto dele.
+      if (partes.length > 1 && !/\d{5,}\s*[:\-–]\s/.test(partes[0])) {
+        partes.splice(0, 2, `${partes[0]} ${partes[1]}`);
+      }
+      return partes;
+    })
+    .map((l) => l.trim())
     .filter(Boolean);
 }
 
@@ -118,12 +139,13 @@ function localizarCaixaBusca(page) {
   );
 }
 
-async function buscarEmails(page) {
+async function buscarEmails(page, silencioso = false) {
   const intervaloMes = getIntervaloMesAnterior();
   const dataInicio = formatarDataOWA(intervaloMes.inicio);
   const dataFim = formatarDataOWA(intervaloMes.fim);
 
-  const query = `subject:"${CONFIG.assuntoBusca}" from:${CONFIG.destinatario} (received:${dataInicio}..${dataFim} OR sent:${dataInicio}..${dataFim})`;
+  const filtroAssunto = CONFIG.assuntosBusca.map((a) => `subject:"${a}"`).join(' OR ');
+  const query = `(${filtroAssunto}) participants:${CONFIG.destinatario} (received:${dataInicio}..${dataFim} OR sent:${dataInicio}..${dataFim})`;
 
   const caixaBusca = localizarCaixaBusca(page);
 
@@ -153,7 +175,7 @@ async function buscarEmails(page) {
     }
   }
 
-  console.log(`\nEncontrados ${total} e-mail(s) com os critérios de busca.`);
+  if (!silencioso) console.log(`\nEncontrados ${total} e-mail(s) com os critérios de busca.`);
 
   return { total, intervaloMes };
 }
@@ -167,6 +189,9 @@ async function buscarTabelaEmContextos(contextos) {
   let htmlConteudo = '';
   const labelsEncontrados = [];
   let totalLinhasVistas = 0;
+  let htmlSemRotulo = ''; // candidato quando a linha não tem o rótulo "Registro de origem"
+  let linhaAlvo = null;
+  let linhaSemRotulo = null;
 
   for (const ctx of contextos) {
     let linhas = [];
@@ -180,20 +205,39 @@ async function buscarTabelaEmContextos(contextos) {
     for (const linha of linhas) {
       const celulas = linha.locator('td, th');
       const qtdCelulas = await celulas.count().catch(() => 0);
+      if (qtdCelulas === 0) continue;
+
+      // 1) com rótulo: "Registro de origem" na célula da esquerda, lista na da direita
       if (qtdCelulas >= 2) {
         const label = (await celulas.nth(0).innerText().catch(() => '')).trim();
-        if (!label) continue;
-        labelsEncontrados.push(label);
-        if (CONFIG.labelRegistroOrigem.test(label)) {
+        if (label) labelsEncontrados.push(label);
+        if (label && CONFIG.labelRegistroOrigem.test(label)) {
           htmlConteudo = await celulas.nth(1).innerHTML();
+          linhaAlvo = linha;
           break;
+        }
+      }
+
+      // 2) sem rótulo (célula da esquerda vazia, com outro texto ou ausente): a última célula
+      //    da linha começa com uma demanda ("745772 - ..." ou "User Story 745772 - ...")
+      if (!htmlSemRotulo) {
+        const textoUltima = (await celulas.nth(qtdCelulas - 1).innerText().catch(() => '')).trim();
+        const primeiraLinha = textoUltima.split('\n').map((l) => l.trim()).find(Boolean) || '';
+        if (CONFIG.regexLinhaDemanda.test(primeiraLinha)) {
+          htmlSemRotulo = await celulas.nth(qtdCelulas - 1).innerHTML();
+          linhaSemRotulo = linha;
         }
       }
     }
     if (htmlConteudo) break;
   }
 
-  return { htmlConteudo, labelsEncontrados, totalLinhasVistas };
+  if (!htmlConteudo && htmlSemRotulo) {
+    htmlConteudo = htmlSemRotulo;
+    linhaAlvo = linhaSemRotulo;
+  }
+
+  return { htmlConteudo, labelsEncontrados, totalLinhasVistas, linhaAlvo };
 }
 
 async function buscarRegistroOrigemViaTexto(contextos) {
@@ -209,17 +253,37 @@ async function buscarRegistroOrigemViaTexto(contextos) {
     const idxRotulo = linhas.findIndex(
       (l) => CONFIG.labelRegistroOrigem.test(l) && l.length <= 40
     );
-    if (idxRotulo === -1) continue;
 
-    const demandas = [];
-    for (let i = idxRotulo + 1; i < linhas.length; i++) {
-      const linha = linhas[i];
-      if (!linha) break;
-      if (!CONFIG.regexLinhaDemanda.test(linha)) break;
-      demandas.push(linha);
+    if (idxRotulo !== -1) {
+      const demandas = [];
+      for (let i = idxRotulo + 1; i < linhas.length; i++) {
+        const linha = linhas[i];
+        if (!linha) break;
+        if (!CONFIG.regexLinhaDemanda.test(linha)) break;
+        demandas.push(linha);
+      }
+      if (demandas.length > 0) return demandas;
     }
 
-    if (demandas.length > 0) return demandas;
+    // sem rótulo: parte do título "UAT - Implantação ..." e pega as linhas de demanda depois dele
+    let idxTitulo = linhas.findIndex((l) => CONFIG.tituloTabelaRegex.test(l));
+    if (idxTitulo === -1) {
+      // sem rótulo e sem título: começa na primeira linha que parece uma demanda
+      const idxPrimeira = linhas.findIndex((l) => CONFIG.regexLinhaDemanda.test(l.split('\t').pop().trim()));
+      if (idxPrimeira === -1) continue;
+      idxTitulo = idxPrimeira - 1;
+    }
+
+    const porTitulo = [];
+    for (let i = idxTitulo + 1; i < linhas.length; i++) {
+      const trecho = linhas[i].split('\t').pop().trim();
+      if (CONFIG.regexLinhaDemanda.test(trecho)) {
+        porTitulo.push(trecho);
+      } else if (porTitulo.length > 0 && trecho) {
+        break;
+      }
+    }
+    if (porTitulo.length > 0) return porTitulo;
   }
   return [];
 }
@@ -393,10 +457,40 @@ async function esperarRegistroOrigem(page, timeoutMs = CONFIG.tempos.registroOri
         .count()
         .catch(() => 0);
       if (qtd > 0) return true;
+      const qtdTitulo = await ctx
+        .locator('table tr td, table tr th')
+        .filter({ hasText: CONFIG.tituloTabelaRegex })
+        .count()
+        .catch(() => 0);
+      if (qtdTitulo > 0) return true;
+      const qtdDemandas = await ctx
+        .locator('table tr td, table tr th')
+        .filter({ hasText: /(?:user\s*story\s*)?\d{4,}\s*[:\-]\s*\S/i })
+        .count()
+        .catch(() => 0);
+      if (qtdDemandas > 0) return true;
     }
     await page.waitForTimeout(500);
   }
   return false;
+}
+
+// Leva o painel de leitura (e qualquer área rolável) para o topo, onde ficam o cabeçalho e o início do e-mail.
+// Em "Itens Enviados" o Outlook abre a conversa rolada até o fim (assinatura e botões Responder/Encaminhar).
+async function rolarPainelParaTopo(page) {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    for (const ctx of todosOsContextos(page)) {
+      await ctx
+        .evaluate(() => {
+          const els = [document.scrollingElement, ...document.querySelectorAll('*')];
+          for (const el of els) {
+            if (el && el.scrollHeight > el.clientHeight + 20) el.scrollTop = 0;
+          }
+        })
+        .catch(() => {});
+    }
+    await page.waitForTimeout(700);
+  }
 }
 
 async function rolarCorpoParaCarregar(page) {
@@ -436,6 +530,85 @@ async function lerRemetentesDoRascunho(contextos) {
   return remetentes;
 }
 
+// Tira o print do e-mail original (pedido de "de acordo") dentro do rascunho de Encaminhar, que já traz
+// o histórico expandido: rola até a tabela e captura a região dela com o cabeçalho (De/Enviada/Para) logo acima.
+// Funciona mesmo quando o pedido foi enviado pela gerente e o usuário só está em cópia (não está em Itens Enviados).
+async function capturarPrintPedidoNoRascunho(page, linhaTabela, indice) {
+  try {
+    const tabela = linhaTabela.locator('xpath=ancestor::table[1]');
+
+    // A tabela costuma ser mais larga que o painel: encaixa na largura disponível (o rascunho é descartado depois).
+    await tabela
+      .evaluate((t) => {
+        t.style.width = '100%';
+        t.style.maxWidth = '100%';
+        t.querySelectorAll('td, th').forEach((c) => {
+          c.style.whiteSpace = 'normal';
+          c.style.wordBreak = 'break-word';
+        });
+      })
+      .catch(() => {});
+
+    await tabela.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    const box = await tabela.boundingBox();
+    if (!box) return null;
+
+    // Área visível do e-mail (corpo do rascunho): evita pegar a barra de ferramentas e as abas do Outlook.
+    const vp = page.viewportSize() || { width: 1280, height: 720 };
+    let area = { x: 0, y: 0, width: vp.width, height: vp.height };
+    try {
+      const handle = await tabela.elementHandle();
+      const frame = await handle.ownerFrame();
+      let caixaArea = null;
+      if (frame && frame !== page.mainFrame()) {
+        const frameEl = await frame.frameElement();
+        caixaArea = await frameEl.boundingBox();
+      } else {
+        const rolavel = await tabela.evaluateHandle((t) => {
+          let el = t.parentElement;
+          while (el && el !== document.body) {
+            const cs = getComputedStyle(el);
+            if (['auto', 'scroll'].includes(cs.overflowY) && el.scrollHeight > el.clientHeight + 5) return el;
+            el = el.parentElement;
+          }
+          return null;
+        });
+        const el = rolavel.asElement();
+        if (el) caixaArea = await el.boundingBox();
+      }
+      if (caixaArea && caixaArea.width > 100 && caixaArea.height > 100) {
+        const x1 = Math.max(0, caixaArea.x);
+        const y1 = Math.max(0, caixaArea.y);
+        area = {
+          x: x1,
+          y: y1,
+          width: Math.min(vp.width, caixaArea.x + caixaArea.width) - x1,
+          height: Math.min(vp.height, caixaArea.y + caixaArea.height) - y1,
+        };
+      }
+    } catch {}
+
+    const margemCima = 110; // mostra a frase do pedido acima da tabela, sem passar do começo do corpo do e-mail
+    const x0 = Math.max(area.x, Math.floor(box.x - 12));
+    const xFim = Math.min(area.x + area.width, Math.ceil(box.x + box.width + 12));
+    const y0 = Math.max(area.y, Math.floor(box.y - margemCima));
+    const yFim = Math.min(area.y + area.height, Math.ceil(box.y + box.height + 12));
+    const w = xFim - x0;
+    const h = yFim - y0;
+    if (w < 80 || h < 80) return null;
+
+    if (!fs.existsSync(CONFIG.outputDir)) fs.mkdirSync(CONFIG.outputDir, { recursive: true });
+    const caminho = path.join(CONFIG.outputDir, `pedido-${indice}.png`);
+    await page.screenshot({ path: caminho, clip: { x: x0, y: y0, width: w, height: h } });
+    console.log(`  - Item ${indice}: print do pedido capturado do histórico do e-mail.`);
+    return caminho;
+  } catch (e) {
+    console.log(`  - Item ${indice}: não consegui capturar o print do pedido no rascunho (${e.message}).`);
+    return null;
+  }
+}
+
 async function buscarTabelaViaEncaminhar(page, indice) {
   const encontrado = await esperarBotaoEncaminhar(page);
   if (!encontrado) {
@@ -473,6 +646,7 @@ async function buscarTabelaViaEncaminhar(page, indice) {
     return null;
   }
 
+  await page.waitForTimeout(CONFIG.tempos.aposRascunhoAbrir);
   await esperarTabelaCarregar(page, CONFIG.tempos.tabelaAparecer);
   await esperarCorpoEstabilizar(page);
 
@@ -486,7 +660,7 @@ async function buscarTabelaViaEncaminhar(page, indice) {
     resultado = await buscarTabelaEmContextos(todosOsContextos(page));
     if (resultado.htmlConteudo) break;
     if (rodada < maxRodadas) {
-      console.log(`  - Item ${indice}: rodada ${rodada}/${maxRodadas} sem achar "Registro de origem", esperando mais...`);
+      console.log(`  - Item ${indice}: rodada ${rodada}/${maxRodadas} sem achar a tabela "UAT - Implantação", esperando mais...`);
     }
   }
 
@@ -513,6 +687,9 @@ async function buscarTabelaViaEncaminhar(page, indice) {
     );
   }
 
+  let printPedido = null;
+  if (resultado.linhaAlvo) printPedido = await capturarPrintPedidoNoRascunho(page, resultado.linhaAlvo, indice);
+
   const remetentes = await lerRemetentesDoRascunho(todosOsContextos(page));
 
   const botaoDescartar = await localizarEmContextos(todosOsContextos(page), ESTRATEGIAS_DESCARTAR);
@@ -536,7 +713,7 @@ async function buscarTabelaViaEncaminhar(page, indice) {
     }
   }
 
-  return { ...resultado, demandasFallback };
+  return { ...resultado, demandasFallback, remetentes, printPedido };
 }
 
 async function processarEmail(page, indice, intervaloMes) {
@@ -564,7 +741,7 @@ async function processarEmail(page, indice, intervaloMes) {
     const remetentes = resultado.remetentes || [];
     if (remetentes.length === 0) {
       console.log(`  - Item ${indice}: aviso — não consegui ler os remetentes do histórico; não dá pra confirmar que é do aprovador, seguindo mesmo assim.`);
-    } else if (!remetentes.some((r) => CONFIG.remetenteAprovador.test(r))) {
+    } else if (!remetentes.some((r) => CONFIG.remetenteAprovador.test(r)) && !CONFIG.remetenteAprovador.test(textoLinha)) {
       console.log(`  - Item ${indice}: IGNORADO — o aprovador não enviou nenhuma mensagem nessa conversa (remetentes vistos: ${remetentes.join(' | ')}).`);
       return null;
     }
@@ -588,7 +765,93 @@ async function processarEmail(page, indice, intervaloMes) {
   }
 
   console.log(`  - Item ${indice}: ${demandas.length} demanda(s) extraída(s).`);
-  return { assunto: assuntoTexto, demandas, printResposta };
+  return {
+    assunto: assuntoTexto,
+    demandas,
+    printResposta,
+    indiceLista: indice,
+    printPedidoRascunho: resultado ? resultado.printPedido : null,
+    printPedido: null,
+  };
+}
+
+// Área do painel de leitura (janela 1280x720) com o topo da mensagem do pedido: título, foto, remetente,
+// Para/Cc, data e hora, a frase do pedido e a parte de cima da tabela.
+const CLIP_PEDIDO = { x: 775, y: 140, width: 485, height: 400 };
+
+// O painel de leitura está mostrando a mensagem do PEDIDO (e não a resposta "DE ACORDO")?
+// O pedido sempre traz a frase "Solicito de acordo ..." visível na metade direita da tela.
+async function painelMostraPedido(page) {
+  for (const ctx of todosOsContextos(page)) {
+    const alvo = ctx.getByText(/solicit/i);
+    const n = await alvo.count().catch(() => 0);
+    for (let k = 0; k < Math.min(n, 6); k++) {
+      const box = await alvo.nth(k).boundingBox().catch(() => null);
+      if (box && box.x > 700 && box.y > 140 && box.y < 700) return true;
+    }
+  }
+  return false;
+}
+
+// Cada resultado da busca é uma conversa (a resposta da aprovadora aparece no topo). Com a linha selecionada,
+// a seta para a direita expande a conversa e o painel passa a mostrar o pedido; se não, desce pelas mensagens
+// da conversa (seta para baixo) até o painel mostrar o pedido. Só então captura o topo da mensagem.
+async function capturarPrintPedidoNaConversa(page, linhaIdx, indice) {
+  const caminho = await capturarPrintPedidoNaConversaInterno(page, linhaIdx, indice);
+  if (!caminho) {
+    // guarda a tela no momento da falha, para ver o que o Outlook estava mostrando
+    const debug = path.join(CONFIG.outputDir, `debug-pedido-${indice}.png`);
+    await page.screenshot({ path: debug }).catch(() => {});
+    console.log(`  - Item ${indice}: tela salva em ${debug} para diagnóstico.`);
+  }
+  return caminho;
+}
+
+async function capturarPrintPedidoNaConversaInterno(page, linhaIdx, indice) {
+  try {
+    const itens = page.locator('[role="option"]');
+    const total = await itens.count();
+    if (linhaIdx >= total) {
+      console.log(`  - Item ${indice}: a linha ${linhaIdx} não existe na busca (só ${total}).`);
+      return null;
+    }
+
+    await itens.nth(linhaIdx).click();
+    await page.waitForTimeout(1500);
+
+    let achou = await painelMostraPedido(page);
+    let passo = 'já estava aberto';
+
+    if (!achou) {
+      await page.keyboard.press('ArrowRight'); // expande a conversa
+      await page.waitForTimeout(1500);
+      achou = await painelMostraPedido(page);
+      passo = 'após expandir a conversa';
+    }
+
+    for (let k = 1; !achou && k <= 5; k++) {
+      await page.keyboard.press('ArrowDown'); // próxima mensagem da conversa
+      await page.waitForTimeout(1500);
+      achou = await painelMostraPedido(page);
+      passo = `${k}ª mensagem abaixo na conversa`;
+    }
+
+    if (!achou) {
+      console.log(`  - Item ${indice}: não encontrei a mensagem do pedido (frase "Solicito de acordo") na conversa.`);
+      return null;
+    }
+
+    await rolarPainelParaTopo(page);
+
+    if (!fs.existsSync(CONFIG.outputDir)) fs.mkdirSync(CONFIG.outputDir, { recursive: true });
+    const caminho = path.join(CONFIG.outputDir, `pedido-${indice}.png`);
+    await page.screenshot({ path: caminho, clip: CLIP_PEDIDO });
+    console.log(`  - Item ${indice}: print do pedido capturado (${passo}).`);
+    return caminho;
+  } catch (e) {
+    console.log(`  - Item ${indice}: erro ao capturar o pedido pela conversa (${e.message}).`);
+    return null;
+  }
 }
 
 async function capturarPrintPedidoAprovacao(page, assuntoTexto, indice) {
@@ -620,8 +883,12 @@ async function capturarPrintPedidoAprovacao(page, assuntoTexto, indice) {
     return null;
   }
 
+  const textoItemPedido = ((await itens.first().innerText().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 140);
+  console.log(`  - Item ${indice}: pedido de aprovação escolhido em Itens Enviados: [${textoItemPedido}]`);
+
   await itens.first().click();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2000);
+  await rolarPainelParaTopo(page);
 
   const printPedido = path.join(CONFIG.outputDir, `pedido-${indice}.png`);
   await page.screenshot({ path: printPedido }).catch(() => {});
@@ -695,8 +962,18 @@ async function main() {
       if (resultado) resultados.push(resultado);
     }
 
-    for (let i = 0; i < resultados.length; i++) {
-      resultados[i].printPedido = await capturarPrintPedidoAprovacao(page, resultados[i].assunto, i);
+    // Os pedidos são capturados do último item para o primeiro: expandir uma conversa só empurra as linhas
+    // que vêm DEPOIS dela, então as linhas anteriores continuam nos mesmos índices e a busca não precisa
+    // ser digitada de novo a cada item.
+    if (resultados.length > 0 && (await page.locator('[role="option"]').count()) < total) {
+      await buscarEmails(page, true); // só se a lista saiu do estado da busca (ex.: voltou pra caixa de entrada)
+    }
+    for (let i = resultados.length - 1; i >= 0; i--) {
+      const print = await capturarPrintPedidoNaConversa(page, resultados[i].indiceLista, resultados[i].indiceLista);
+      resultados[i].printPedido = print || resultados[i].printPedidoRascunho;
+      if (!print && resultados[i].printPedido) {
+        console.log(`  - Item ${resultados[i].indiceLista}: usando o print do pedido tirado no rascunho (reserva).`);
+      }
     }
 
     if (resultados.length === 0) {

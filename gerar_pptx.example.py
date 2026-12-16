@@ -8,6 +8,11 @@ from PIL import Image
 
 CROP_PAINEL_LEITURA = (775, 145, 1265, 460)
 
+# Slide de lista ("ENTREGAS REALIZADAS"): fonte 16pt em caixa de ~12,7" de largura, com ~6" úteis de altura.
+# Estimativa conservadora (Segoe UI é larga): ~100 caracteres por linha e ~19 linhas por slide.
+CARACTERES_POR_LINHA_LISTA = 100
+LINHAS_POR_SLIDE_LISTA = 19
+
 def recortar_print_leitura(caminho_entrada):
 
     with Image.open(caminho_entrada) as im:
@@ -139,6 +144,31 @@ def indice_atual_do_slide(prs, slide_obj):
     raise ValueError("slide não encontrado na apresentação")
 
 
+def reordenar_slides(prs, ordem_slides):
+    lista = prs.slides._sldIdLst
+    por_id = {int(el.get("id")): el for el in lista}
+    ids_na_ordem = [slide.slide_id for slide in ordem_slides]
+    for el in list(lista):
+        lista.remove(el)
+    for slide_id in ids_na_ordem:
+        lista.append(por_id[slide_id])
+
+
+def dividir_demandas_em_slides(demandas):
+    blocos, atual, linhas_atual = [], [], 0
+    for texto in demandas:
+        prefixo, resto = normalizar_demanda(texto)
+        linhas = max(1, -(-len(prefixo + resto) // CARACTERES_POR_LINHA_LISTA))
+        if atual and linhas_atual + linhas > LINHAS_POR_SLIDE_LISTA:
+            blocos.append(atual)
+            atual, linhas_atual = [], 0
+        atual.append(texto)
+        linhas_atual += linhas
+    if atual:
+        blocos.append(atual)
+    return blocos
+
+
 def gerar_pptx(template_path, output_path, mes_ano, demandas, aprovacoes):
     prs = Presentation(template_path)
 
@@ -151,9 +181,17 @@ def gerar_pptx(template_path, output_path, mes_ano, demandas, aprovacoes):
     paragrafo_mes = caixa_titulo.text_frame.paragraphs[1]
     paragrafo_mes.runs[0].text = mes_ano
 
-    caixa_lista = achar_forma(slide_lista, "CaixaDeTexto 2")
+    slides_lista = [slide_lista]
     if demandas:
-        preencher_lista_demandas(caixa_lista, demandas)
+        blocos = dividir_demandas_em_slides(demandas)
+        # duplica o slide de lista ANTES de preencher, para as cópias saírem limpas
+        for _ in blocos[1:]:
+            slides_lista.append(duplicar_slide(prs, 1))
+        for slide, bloco in zip(slides_lista, blocos):
+            preencher_lista_demandas(achar_forma(slide, "CaixaDeTexto 2"), bloco)
+
+    slides_demanda = []
+    slides_aprovacao = []
 
     if demandas:
         indice_modelo_demanda = 2
@@ -173,6 +211,16 @@ def gerar_pptx(template_path, output_path, mes_ano, demandas, aprovacoes):
             img_pedido, img_resposta = achar_formas_imagem_ordenadas_por_x(slide)
             substituir_imagem(img_pedido, recortar_print_leitura(par["pedido"]))
             substituir_imagem(img_resposta, recortar_print_leitura(par["resposta"]))
+
+    # Ordem final: capa, lista, todos os slides de demanda e só depois os de aprovação.
+    # (Os modelos sem uso entram no fim e são removidos logo abaixo.)
+    reordenar_slides(
+        prs,
+        [slide_capa]
+        + slides_lista
+        + (slides_demanda or [slide_demanda_modelo])
+        + (slides_aprovacao or [slide_aprovacao_modelo]),
+    )
 
     if not demandas:
         remover_slide(prs, indice_atual_do_slide(prs, slide_demanda_modelo))
@@ -202,3 +250,4 @@ if __name__ == "__main__":
         aprovacoes=cfg.get("aprovacoes", []),
     )
     print(caminho_gerado)
+
