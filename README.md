@@ -1,7 +1,7 @@
 <h1 align="center">📑 Outlook Release Notes Maker</h1>
 
 <p align="center">
-  Automatically generate standardized GMUD release notes presentations from Outlook emails.
+  Automatically generate standardized Change Management release notes presentations from Outlook emails.
 </p>
 
 <p align="center">
