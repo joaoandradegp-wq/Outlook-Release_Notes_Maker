@@ -39,7 +39,7 @@ After collecting the information, the data is passed to a Python script that fil
 
 <pre>
 ┌──────────────┐     ┌───────────────┐     ┌─────────────────┐     ┌───────────────┐
-│ Outlook Web  │ ──► │   index.js    │ ──► │ change management Emails and │ ──► │ Source Record │
+│ Outlook Web  │ ──► │   index.js    │ ──► │ CM Emails and   │ ──► │ Source Record │
 │              │     │   Playwright  │     │ Approvals       │     │               │
 └──────────────┘     └───────────────┘     └─────────────────┘     └───────┬───────┘
                                                                            │
@@ -57,7 +57,7 @@ After collecting the information, the data is passed to a Python script that fil
                                                                            │
                                                                            ▼
                                                                   ┌─────────────────┐
-                                                                  │   change management-YYYY-MM  │
+                                                                  │   CM-YYYY-MM    │
                                                                   │      .pptx      │
                                                                   └─────────────────┘
 </pre>
