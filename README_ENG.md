@@ -30,7 +30,7 @@ After collecting the information, the data is passed to a Python script that fil
 </p>
 
 <p align="center">
-  <b>Outlook → change management Emails → Source Record → Requests → Approvals → PowerPoint</b>
+  <b>Outlook → Change Management Emails → Source Record → Requests → Approvals → PowerPoint</b>
 </p>
 
 ---
