@@ -23,7 +23,7 @@
 ## 📌 About the Project
 
 <p>
-<b>Change management Release Notes Maker</b> is a tool designed to automate the creation of <b>change management</b> presentations using information available in <b>Outlook Web</b>.
+<b>Outlook Release Notes Maker</b> is a tool designed to automate the creation of <b>change management</b> presentations using information available in <b>Outlook Web</b>.
 </p>
 
 <p>
