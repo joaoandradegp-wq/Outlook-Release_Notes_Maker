@@ -1,7 +1,7 @@
 <h1 align="center">📑 Outlook Release Notes Maker</h1>
 
 <p align="center">
-Automatically generates <b>Release Notes / GMUD</b> presentations from Outlook emails, transforming approval requests and source records into a ready-to-use PowerPoint presentation.
+Automatically generates <b>Release Notes / change management</b> presentations from Outlook emails, transforming approval requests and source records into a ready-to-use PowerPoint presentation.
 </p>
 
 <p align="center">
@@ -18,11 +18,11 @@ Automatically generates <b>Release Notes / GMUD</b> presentations from Outlook e
 <h2>📌 About</h2>
 
 <p>
-<b>GMUD Release Notes Maker</b> is a tool designed to automate the creation of <b>GMUD</b> presentations using information available in <b>Outlook Web</b>.
+<b>Outlook Release Notes Maker</b> is a tool designed to automate the creation of <b>change management</b> presentations using information available in <b>Outlook Web</b>.
 </p>
 
 <p>
-The system accesses the mailbox through a browser, locates messages related to GMUD business approvals, identifies the selected reporting period, extracts requests listed in the <b>Source Record</b> field, and captures the corresponding approval requests and responses.
+The system accesses the mailbox through a browser, locates messages related to change management business approvals, identifies the selected reporting period, extracts requests listed in the <b>Source Record</b> field, and captures the corresponding approval requests and responses.
 </p>
 
 <p>
@@ -30,7 +30,7 @@ After collecting the information, the data is passed to a Python script that fil
 </p>
 
 <p align="center">
-  <b>Outlook → GMUD Emails → Source Record → Requests → Approvals → PowerPoint</b>
+  <b>Outlook → change management Emails → Source Record → Requests → Approvals → PowerPoint</b>
 </p>
 
 ---
@@ -39,7 +39,7 @@ After collecting the information, the data is passed to a Python script that fil
 
 <pre>
 ┌──────────────┐     ┌───────────────┐     ┌─────────────────┐     ┌───────────────┐
-│ Outlook Web  │ ──► │   index.js    │ ──► │ GMUD Emails and │ ──► │ Source Record │
+│ Outlook Web  │ ──► │   index.js    │ ──► │ change management Emails and │ ──► │ Source Record │
 │              │     │   Playwright  │     │ Approvals       │     │               │
 └──────────────┘     └───────────────┘     └─────────────────┘     └───────┬───────┘
                                                                            │
@@ -57,7 +57,7 @@ After collecting the information, the data is passed to a Python script that fil
                                                                            │
                                                                            ▼
                                                                   ┌─────────────────┐
-                                                                  │   GMUD-YYYY-MM  │
+                                                                  │   change management-YYYY-MM  │
                                                                   │      .pptx      │
                                                                   └─────────────────┘
 </pre>
@@ -93,14 +93,14 @@ Node.js opens Outlook Web through Playwright in headed mode, allowing the user t
 
 <ul>
   <li>📧 Automatic email search in Outlook Web</li>
-  <li>📅 Selection of the GMUD reporting month</li>
+  <li>📅 Selection of the change management reporting month</li>
   <li>🔎 Search by configured subject and sender</li>
   <li>📋 Automatic reading of the <b>Source Record</b> field</li>
   <li>🧩 Extraction of requests / User Stories</li>
   <li>🔄 HTML content support with plain-text fallback</li>
   <li>📨 Automatic opening of the <b>Forward</b> workflow</li>
   <li>📜 Expansion of previous or collapsed email content</li>
-  <li>🔎 Search for the GMUD deployment table</li>
+  <li>🔎 Search for the change management deployment table</li>
   <li>📸 Screenshots of processed emails</li>
   <li>📤 Retrieval of the original approval request from <b>Sent Items</b></li>
   <li>🖼️ Capture of screenshots of the request and approval response</li>
@@ -119,7 +119,7 @@ Node.js opens Outlook Web through Playwright in headed mode, allowing the user t
 <h2>📂 Project Structure</h2>
 
 <pre>
-GMUD-Release_Notes/
+change management-Release_Notes/
 │
 ├── gerar_releasenotes.bat
 ├── index.js
@@ -132,7 +132,7 @@ GMUD-Release_Notes/
 │   └── persistent Outlook session
 │
 └── output/
-    ├── GMUD-YYYY-MM.pptx
+    ├── change management-YYYY-MM.pptx
     ├── config-pptx.json
     ├── resposta-0.png
     ├── pedido-0.png
@@ -222,7 +222,7 @@ The <b>gerar_releasenotes.bat</b> file asks the user to enter the month number f
 
 <pre>
 ==========================================
-  GMUD - Generate PPTX
+  change management - Generate PPTX
 ==========================================
 
 Enter the month number (1 to 12).
@@ -236,13 +236,13 @@ The value must be between <b>1 and 12</b>. Otherwise, the script asks the user t
 </p>
 
 <p>
-The month is passed to Node.js through the <b>GMUD_MES</b> environment variable.
+The month is passed to Node.js through the <b>change management_MES</b> environment variable.
 </p>
 
 <h3>📆 Determining the Year</h3>
 
 <p>
-If the year is not provided through the <b>GMUD_ANO</b> variable, the system determines the reference year automatically.
+If the year is not provided through the <b>change management_ANO</b> variable, the system determines the reference year automatically.
 </p>
 
 <ul>
@@ -255,8 +255,8 @@ You can also set the year explicitly:
 </p>
 
 <pre>
-set GMUD_MES=9
-set GMUD_ANO=2026
+set change management_MES=9
+set change management_ANO=2026
 </pre>
 
 ---
@@ -268,7 +268,7 @@ After signing in to Outlook, the system automatically builds a query using:
 </p>
 
 <ul>
-  <li>📌 Subject containing <b>de acordo de negocios gmud</b></li>
+  <li>📌 Subject containing <b>de acordo de negocios change management</b></li>
   <li>👤 Configured sender</li>
   <li>📅 First day of the selected month</li>
   <li>📅 Last day of the selected month</li>
@@ -279,7 +279,7 @@ The query includes both received and sent messages within the selected period.
 </p>
 
 <pre>
-subject:"de acordo de negocios gmud"
+subject:"de acordo de negocios change management"
 from:approver@yourcompany.com
 (received:DD/MM/YYYY..DD/MM/YYYY
  OR sent:DD/MM/YYYY..DD/MM/YYYY)
@@ -631,13 +631,13 @@ The PowerPoint filename is generated automatically based on the year and month b
 </p>
 
 <pre>
-GMUD-YYYY-MM.pptx
+change management-YYYY-MM.pptx
 </pre>
 
 <p>Example:</p>
 
 <pre>
-GMUD-2026-09.pptx
+change management-2026-09.pptx
 </pre>
 
 <p>The file is saved in:</p>
@@ -725,7 +725,7 @@ gerar_releasenotes.bat
 Select month
         │
         ▼
-Set GMUD_MES
+Set change management_MES
         │
         ▼
 node index.js
@@ -746,7 +746,7 @@ Capture approvals
 gerar_pptx.py
         │
         ▼
-GMUD-YYYY-MM.pptx
+change management-YYYY-MM.pptx
 </pre>
 
 ---
@@ -876,7 +876,7 @@ gerar_pptx.py
    └── approval images
    │
    ▼
-GMUD-YYYY-MM.pptx
+change management-YYYY-MM.pptx
 </pre>
 
 <p>
@@ -916,7 +916,7 @@ Setembro/26
 <th>Description</th>
 </tr>
 <tr>
-<td><b>GMUD-YYYY-MM.pptx</b></td>
+<td><b>change management-YYYY-MM.pptx</b></td>
 <td>Final presentation</td>
 </tr>
 <tr>
@@ -1028,5 +1028,5 @@ If either image is missing, the corresponding pair is not added to the approval 
 ---
 
 <p align="center">
-<b>GMUD Release Notes Maker</b> automates the collection of requests and approvals directly from Outlook and transforms that information into a standardized PowerPoint presentation, reducing manual work when preparing GMUD materials while preserving the visual structure defined by the template. 📑
+<b>change management Release Notes Maker</b> automates the collection of requests and approvals directly from Outlook and transforms that information into a standardized PowerPoint presentation, reducing manual work when preparing change management materials while preserving the visual structure defined by the template. 📑
 </p>
