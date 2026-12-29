@@ -1,7 +1,7 @@
 <h1 align="center">📑 Outlook Release Notes Maker</h1>
 
 <p align="center">
-Gerador automático de <b>Release Notes / GMUD</b> a partir de e-mails do Outlook, transformando solicitações de aprovação e registros de origem em uma apresentação PowerPoint pronta para utilização.
+Gerador automático de <b>Release Notes / gestão de mudanças</b> a partir de e-mails do Outlook, transformando solicitações de aprovação e registros de origem em uma apresentação PowerPoint pronta para utilização.
 </p>
 
 <p align="center">
@@ -18,11 +18,11 @@ Gerador automático de <b>Release Notes / GMUD</b> a partir de e-mails do Outloo
 <h2>📌 Sobre</h2>
 
 <p>
-O <b>GMUD Release Notes Maker</b> é uma ferramenta desenvolvida para automatizar a criação de apresentações de <b>GMUD</b> a partir das informações disponíveis no <b>Outlook Web</b>.
+O <b>Outlook Release Notes Maker</b> é uma ferramenta desenvolvida para automatizar a criação de apresentações de <b>gestão de mudanças</b> a partir das informações disponíveis no <b>Outlook Web</b>.
 </p>
 
 <p>
-O sistema acessa a caixa de e-mail através do navegador, localiza as mensagens relacionadas à aprovação de negócios GMUD, identifica o período desejado, extrai as demandas presentes no campo <b>Registro de origem</b> e captura os respectivos pedidos e respostas de aprovação.
+O sistema acessa a caixa de e-mail através do navegador, localiza as mensagens relacionadas à aprovação de negócios gestão de mudanças, identifica o período desejado, extrai as demandas presentes no campo <b>Registro de origem</b> e captura os respectivos pedidos e respostas de aprovação.
 </p>
 
 <p>
@@ -30,7 +30,7 @@ Após a coleta das informações, os dados são enviados para um script Python r
 </p>
 
 <p align="center">
-  <b>Outlook → E-mails GMUD → Registro de origem → Demandas → Aprovações → PowerPoint</b>
+  <b>Outlook → E-mails gestão de mudanças → Registro de origem → Demandas → Aprovações → PowerPoint</b>
 </p>
 
 ---
@@ -93,14 +93,14 @@ O Node.js abre o Outlook Web através do Playwright em modo visual, permitindo q
 
 <ul>
   <li>📧 Pesquisa automática de e-mails no Outlook Web</li>
-  <li>📅 Seleção do mês de referência da GMUD</li>
+  <li>📅 Seleção do mês de referência da gestão de mudanças</li>
   <li>🔎 Busca por assunto e remetente configurados</li>
   <li>📋 Leitura automática do campo <b>Registro de origem</b></li>
   <li>🧩 Extração das demandas / User Stories</li>
   <li>🔄 Suporte a conteúdo HTML e fallback para texto puro</li>
   <li>📨 Abertura automática do fluxo de <b>Encaminhar</b></li>
   <li>📜 Expansão de conteúdo anterior ou colapsado do e-mail</li>
-  <li>🔎 Busca da tabela de implantação GMUD</li>
+  <li>🔎 Busca da tabela de implantação gestão de mudanças</li>
   <li>📸 Captura de screenshots dos e-mails processados</li>
   <li>📤 Busca do pedido original de aprovação em <b>Itens Enviados</b></li>
   <li>🖼️ Captura dos prints do pedido e da resposta de aprovação</li>
@@ -119,7 +119,7 @@ O Node.js abre o Outlook Web através do Playwright em modo visual, permitindo q
 <h2>📂 Estrutura do projeto</h2>
 
 <pre>
-GMUD-Release_Notes/
+gestão de mudanças-Release_Notes/
 │
 ├── gerar_releasenotes.bat
 ├── index.js
@@ -132,7 +132,7 @@ GMUD-Release_Notes/
 │   └── sessão persistente do Outlook
 │
 └── output/
-    ├── GMUD-AAAA-MM.pptx
+    ├── gestão de mudanças-AAAA-MM.pptx
     ├── config-pptx.json
     ├── resposta-0.png
     ├── pedido-0.png
@@ -222,7 +222,7 @@ O arquivo <b>gerar_releasenotes.bat</b> solicita ao usuário o número do mês q
 
 <pre>
 ==========================================
-  GMUD - Gerar PPTX
+  gestão de mudanças - Gerar PPTX
 ==========================================
 
 Digite o numero do mes (1 a 12).
@@ -236,13 +236,13 @@ O valor informado precisa estar entre <b>1 e 12</b>. Caso contrário, o script s
 </p>
 
 <p>
-O mês é enviado para o Node.js através da variável de ambiente <b>GMUD_MES</b>.
+O mês é enviado para o Node.js através da variável de ambiente <b>gestão de mudanças_MES</b>.
 </p>
 
 <h3>📆 Definição do ano</h3>
 
 <p>
-Quando o ano não é informado através da variável <b>GMUD_ANO</b>, o sistema determina automaticamente o ano de referência.
+Quando o ano não é informado através da variável <b>gestão de mudanças_ANO</b>, o sistema determina automaticamente o ano de referência.
 </p>
 
 <ul>
@@ -255,8 +255,8 @@ Também é possível definir explicitamente o ano utilizando:
 </p>
 
 <pre>
-set GMUD_MES=9
-set GMUD_ANO=2026
+set gestão de mudanças_MES=9
+set gestão de mudanças_ANO=2026
 </pre>
 
 ---
@@ -268,7 +268,7 @@ Após o login no Outlook, o sistema monta automaticamente uma consulta utilizand
 </p>
 
 <ul>
-  <li>📌 Assunto contendo <b>de acordo de negocios gmud</b></li>
+  <li>📌 Assunto contendo <b>de acordo de negocios gestão de mudanças</b></li>
   <li>👤 Remetente configurado</li>
   <li>📅 Data inicial do mês selecionado</li>
   <li>📅 Data final do mês selecionado</li>
@@ -279,7 +279,7 @@ A consulta considera tanto mensagens recebidas quanto mensagens enviadas dentro 
 </p>
 
 <pre>
-subject:"de acordo de negocios gmud"
+subject:"de acordo de negocios gestão de mudanças"
 from:aprovador@suaempresa.com.br
 (received:DD/MM/AAAA..DD/MM/AAAA
  OR sent:DD/MM/AAAA..DD/MM/AAAA)
@@ -651,7 +651,7 @@ O PowerPoint recebe automaticamente o nome baseado no ano e mês processados.
 </p>
 
 <pre>
-GMUD-AAAA-MM.pptx
+gestão de mudanças-AAAA-MM.pptx
 </pre>
 
 <p>
@@ -659,7 +659,7 @@ Exemplo:
 </p>
 
 <pre>
-GMUD-2026-09.pptx
+gestão de mudanças-2026-09.pptx
 </pre>
 
 <p>
@@ -753,7 +753,7 @@ gerar_releasenotes.bat
 Selecionar mês
         │
         ▼
-Definir GMUD_MES
+Definir gestão de mudanças_MES
         │
         ▼
 node index.js
@@ -774,7 +774,7 @@ Capturar aprovações
 gerar_pptx.py
         │
         ▼
-GMUD-AAAA-MM.pptx
+gestão de mudanças-AAAA-MM.pptx
 </pre>
 
 ---
@@ -910,7 +910,7 @@ gerar_pptx.py
    └── imagens de aprovação
    │
    ▼
-GMUD-AAAA-MM.pptx
+gestão de mudanças-AAAA-MM.pptx
 </pre>
 
 <p>
@@ -952,7 +952,7 @@ Setembro/26
 <th>Descrição</th>
 </tr>
 <tr>
-<td><b>GMUD-AAAA-MM.pptx</b></td>
+<td><b>gestão de mudanças-AAAA-MM.pptx</b></td>
 <td>Apresentação final</td>
 </tr>
 <tr>
@@ -1050,5 +1050,5 @@ Se um deles não for localizado, o par correspondente não é incluído no slide
 ---
 
 <p align="center">
-<b>GMUD Release Notes Maker</b> automatiza a coleta de demandas e aprovações diretamente do Outlook e transforma essas informações em uma apresentação PowerPoint padronizada, reduzindo o trabalho manual na preparação dos materiais de GMUD e mantendo a estrutura visual definida pelo template. 📑
+<b>gestão de mudanças Release Notes Maker</b> automatiza a coleta de demandas e aprovações diretamente do Outlook e transforma essas informações em uma apresentação PowerPoint padronizada, reduzindo o trabalho manual na preparação dos materiais de gestão de mudanças e mantendo a estrutura visual definida pelo template. 📑
 </p>
