@@ -23,11 +23,11 @@
 ## 📌 About the Project
 
 <p>
-<b>GMUD Release Notes Maker</b> is a tool designed to automate the creation of <b>GMUD</b> presentations using information available in <b>Outlook Web</b>.
+<b>Change management Release Notes Maker</b> is a tool designed to automate the creation of <b>change management</b> presentations using information available in <b>Outlook Web</b>.
 </p>
 
 <p>
-The system accesses the mailbox through a browser, locates messages related to GMUD business approvals, identifies the selected reporting period, extracts requests listed in the <b>Source Record</b> field, and captures the corresponding approval requests and responses.
+The system accesses the mailbox through a browser, locates messages related to change management business approvals, identifies the selected reporting period, extracts requests listed in the <b>Source Record</b> field, and captures the corresponding approval requests and responses.
 </p>
 
 <p>
